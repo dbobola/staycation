@@ -5,7 +5,7 @@ import { AWARDS, GAMES, MOVIES } from "@/game/data/activities";
 import { DISHES, mealSlots } from "@/game/data/menu";
 import { EVENT, SAMPLES_UNTIL } from "@/game/data/event";
 import { SAMPLE_PEOPLE, type Person } from "@/game/data/samples";
-import { claimedBy, crowdName, isFor } from "@/game/data/roommates";
+import { claimedBy, crowdName, isFor, listNameOf } from "@/game/data/roommates";
 import { deviceKey, rightKey, sameWords, wordsFor } from "@/server/words";
 
 // One small API for the whole resort:
@@ -301,7 +301,7 @@ async function adminView() {
   const firstSeen = new Map<string, string>();
   for (const r of await checkIns()) if (!firstSeen.has(String(r.card))) firstSeen.set(String(r.card), String(r.created_at ?? ""));
 
-  const guests = await Promise.all(all.map(async (p) => ({ name: `${p.first} ${p.last ?? ""}`.trim(), listName: p.listName ?? "", email: p.email ?? "", card: p.card, words: await wordsFor(p.card), sex: p.sex === "m" ? "Guy" : "Lady", checkedIn: firstSeen.get(p.card) ?? "", id: p.id })));
+  const guests = await Promise.all(all.map(async (p) => ({ name: `${p.first} ${p.last ?? ""}`.trim(), listName: listNameOf(p) ?? "", email: p.email ?? "", card: p.card, words: await wordsFor(p.card), sex: p.sex === "m" ? "Guy" : "Lady", checkedIn: firstSeen.get(p.card) ?? "", id: p.id })));
 
   const slots = mealSlots(EVENT.nights);
   const meals = (await latest("orders", (r) => String(r.slot))).map((o) => {

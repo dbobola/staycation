@@ -58,9 +58,20 @@ export function guestListName(name: string) {
 
 type Who = { id: string; first: string; last?: string; listName?: string };
 
-/** The guest-list name this person is: the one they picked when checking in, or else a guess from how they spelt it. */
+/**
+ * People the organisers have linked to their guest-list name by hand, because they checked in
+ * under a name the app couldn't match (their id → the name as it's spelt on the list).
+ */
+const LINKED: Record<string, string> = {
+  "p-7qynbv": "Tbest", // checked in as Tee Best
+  "p-q8arhqnh": "Nike", // Adenike
+  "p-3yf26q": "Bhayo", // Adebayo
+  "p-ljs623": "Ajadi", // Espana
+};
+
+/** The guest-list name this person is: the one they picked when checking in, a link the organisers made, or else a guess from how they spelt it. */
 export function listNameOf(person: Who) {
-  return person.listName || guestListName(`${person.first} ${person.last ?? ""}`);
+  return person.listName || LINKED[person.id] || guestListName(`${person.first} ${person.last ?? ""}`);
 }
 
 /** Does a request's `to` mean this person (by id, or by their name on the guest list)? */
@@ -68,7 +79,8 @@ export function isFor(to: string, person: Who) {
   if (to === person.id) return true;
   if (!to.startsWith("name:")) return false;
   const want = crowdName(to.slice(5));
-  if (person.listName) return person.listName === want;
+  const known = person.listName || LINKED[person.id];
+  if (known) return known === want;
   const full = `${person.first} ${person.last ?? ""}`;
   return sameName(to.slice(5), full) || guestListName(full) === want;
 }
