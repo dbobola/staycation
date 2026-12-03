@@ -361,8 +361,9 @@ select.input option {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  width: 60px;
+  min-width: 60px;
   height: 56px;
+  padding: 0 10px;
   border-radius: 12px;
   color: #fff;
   background: rgba(255, 255, 255, 0.06);
@@ -393,6 +394,29 @@ select.input option {
 }
 .dock-btn.hot:hover {
   background: var(--sun-hover);
+}
+/* someone's waiting on you (a room-partner request) */
+.dock-btn .count {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ff4d6d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  box-shadow: 0 0 0 2px rgba(11, 30, 34, 0.9);
+  animation: pulse-badge 1.6s ease-in-out infinite;
+}
+@keyframes pulse-badge {
+  50% {
+    transform: scale(1.15);
+  }
 }
 .dock-btn .tick {
   position: absolute;

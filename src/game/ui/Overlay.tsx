@@ -213,6 +213,19 @@ function NextCard() {
   );
 }
 
+/** A room-partner pop-up; while it's up the walking arrows step aside so its buttons are easy to tap. */
+function NewsCard({ children, center }: { children: React.ReactNode; center?: boolean }) {
+  useEffect(() => {
+    useGame.getState().set({ newsUp: true });
+    return () => useGame.getState().set({ newsUp: false });
+  }, []);
+  return (
+    <div className="pointer-events-auto absolute inset-x-0 bottom-[calc(var(--above)+36px)] flex justify-center px-4">
+      <div className={`panel w-full max-w-sm rounded-2xl p-4 ${center ? "text-center" : ""}`}>{children}</div>
+    </div>
+  );
+}
+
 /**
  * Room-partner news, as it happens: "Nana wants to be your room partner" (accept / decline / not
  * now), and "It's a match" once you've both said yes. Each shows once.
@@ -280,11 +293,7 @@ function RoommateNews() {
       useGame.getState().markDone("roommate");
     }
   };
-  const Card = ({ children, center }: { children: React.ReactNode; center?: boolean }) => (
-    <div className="pointer-events-auto absolute inset-x-0 bottom-[calc(var(--above)+36px)] flex justify-center px-4">
-      <div className={`panel w-full max-w-sm rounded-2xl p-4 ${center ? "text-center" : ""}`}>{children}</div>
-    </div>
-  );
+  const Card = NewsCard;
 
   // 1. a new match: they accepted you (or you them)
   if (rm.partner && !seen.includes(`match:${rm.partner}`))
@@ -547,16 +556,20 @@ function Dock() {
   const me = useGame((s) => s.me);
   const done = useGame((s) => s.done);
   const set = useGame((s) => s.set);
+  const rm = useRoommates();
+  // room-partner requests waiting for an answer (not your own partner's)
+  const asks = rm ? rm.wantsMe.filter((id) => id !== rm.partner).length : 0;
   return (
     <div className="absolute inset-x-0 bottom-[calc(var(--badge)+6px)] flex justify-center px-2">
       <nav className="dock pointer-events-auto" aria-label="Quick menu">
         {DOCK.map((d) => {
           // not checked in yet: that's the one to tap first
           const hot = d.id === "checkin" ? !me : false;
-          const tick = d.id === "checkin" ? !!me : !!done[d.id];
+          const count = d.id === "roommate" ? asks : 0;
+          const tick = d.id === "checkin" ? !!me : d.id === "roommate" ? !!rm?.partner : !!done[d.id];
           return (
-            <button key={d.id} className={`dock-btn${hot ? " hot" : ""}`} onClick={() => set({ panel: d.id })}>
-              {tick && <span className="tick">✓</span>}
+            <button key={d.id} className={`dock-btn${hot ? " hot" : ""}`} onClick={() => set({ panel: d.id })} aria-label={count ? `${d.label}: ${count} waiting` : d.label}>
+              {count ? <span className="count">{count}</span> : tick && <span className="tick">✓</span>}
               <span className="ic">{d.icon}</span>
               <span className="lb">{d.id === "checkin" && me ? "Key card" : d.label}</span>
             </button>
@@ -607,6 +620,7 @@ export function Overlay() {
   const setSex = useGame((s) => s.setSex);
   const [touch, setTouch] = useState(false);
   const seatedAt = useGame((s) => s.seatedAt);
+  const newsUp = useGame((s) => s.newsUp);
   const seatKind = SEATS.find((x) => x.id === seatedAt)?.kind;
   // at a table, the "at the table" card takes the place of the prompt
   const atTable = !!seatKind && seatKind !== "movie" && seatKind !== "lounger";
@@ -674,7 +688,7 @@ export function Overlay() {
           {swimming && " · you're swimming 🏊"}
         </div>
       )}
-      {walk && !panel && touch && !seatedAt && <Pad />}
+      {walk && !panel && touch && !seatedAt && !newsUp && <Pad />}
       {(walk || phase === "aerial") && !panel && <Dock />}
       {walk && !panel && (
         <div className="absolute inset-x-0 top-[86px] flex justify-center px-3 sm:top-4">

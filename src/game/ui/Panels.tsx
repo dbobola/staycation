@@ -641,44 +641,81 @@ function Roommate() {
   const decline = async (from: string) => {
     if (await send("/api/decline", { from })) useGame.getState().say("Declined");
   };
+  // where your own request stands: they said no, they've checked in and picked someone else,
+  // or they haven't checked in yet (they'll see it when they do)
+  const theirs = mine && rm ? shared.people.find((p) => isFor(mine, p)) : undefined;
+  const saidNo = !!(theirs && (shared.declines ?? []).some((d) => d.from === me?.id && d.by === theirs.id));
+  const theirPick = theirs ? shared.roommates.find((r) => r.from === theirs.id)?.to : undefined;
+  const asks = wantsMe.filter((id) => id !== partner);
   return (
     <Shell kicker="Reception" title="Room partner">
-      <p className="text-white/70">Pick anyone coming. When they accept, you&apos;re room partners.</p>
-      {!me && <p className="mt-2 text-[12px] text-[var(--sun)]">You&apos;ll check in (name and email) when you choose: it only takes a moment.</p>}
-      {partner ? (
-        <div className="card mt-3 border-[#7fd3d9]/50 p-4">
-          <div className="eyebrow">It&apos;s a match 🎉</div>
-          <div className="mt-1 text-lg font-bold">You and {label(partner)} are room partners</div>
-          <div className="text-xs text-white/55">Reception will put you together.</div>
-        </div>
-      ) : mine ? (
-        <div className="card mt-3 p-4">
-          <div className="eyebrow">Your request</div>
-          <div className="mt-1 font-bold">{label(mine)}</div>
-          <div className="text-xs text-white/55">Waiting for them to accept.</div>
-          <button className="mt-2 text-xs text-white/60 underline" onClick={() => choose("")} disabled={busy}>
-            Cancel my request
-          </button>
-        </div>
-      ) : null}
-      {wantsMe.some((id) => id !== partner) && (
-        <div className="card mt-3 p-4">
-          <div className="eyebrow">{partner ? "😏 They want to snatch you" : "💌 They want to room with you"}</div>
-          {wantsMe.filter((id) => id !== partner).map((id) => (
-            <div key={id} className="mt-2 flex items-center justify-between gap-2">
-              <span className="font-bold">{label(id)}</span>
-              <span className="flex gap-1.5">
-                <button className="btn px-3 py-1.5 text-xs" onClick={() => choose(id)} disabled={busy}>
+      {/* 1. people waiting on you: answer right here */}
+      {asks.length > 0 && (
+        <div className="card border-[var(--sun)]/60 p-4">
+          <div className="eyebrow">{partner ? "😏 Someone wants to snatch you" : asks.length > 1 ? `💌 ${asks.length} people want to room with you` : "💌 Someone wants to room with you"}</div>
+          {asks.map((id, n) => (
+            <div key={id} className={`mt-3 ${n ? "border-t border-white/10 pt-3" : ""}`}>
+              <div className="flex items-center gap-3">
+                <Avatar p={rm?.person(id) ?? { id, first: label(id), last: "" }} size={36} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-bold">{label(id)}</div>
+                  <div className="text-[11px] text-white/55">{partner ? `Swapping ends your match with ${label(partner)}` : mine ? `Accepting replaces your request to ${label(mine)}` : "Accept and you're room partners"}</div>
+                </div>
+              </div>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <button className="btn py-2.5 text-sm" onClick={() => choose(id)} disabled={busy}>
                   {partner ? "Swap 🔁" : "Accept 🤝"}
                 </button>
-                <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => decline(id)} disabled={busy}>
+                <button className="btn-ghost py-2.5 text-sm" onClick={() => decline(id)} disabled={busy}>
                   Decline
                 </button>
-              </span>
+              </div>
             </div>
           ))}
         </div>
       )}
+
+      {/* 2. where you stand */}
+      {partner ? (
+        <div className="card mt-3 border-[#7fd3d9]/60 p-4">
+          <div className="eyebrow">Confirmed 🤝</div>
+          <div className="mt-1 flex items-center gap-3">
+            <Avatar p={rm?.person(partner) ?? { id: partner, first: label(partner), last: "" }} size={40} />
+            <div className="min-w-0">
+              <div className="truncate text-lg font-bold">{label(partner)}</div>
+              <div className="text-xs text-white/60">You both picked each other: you&apos;re room partners. Reception will put you together.</div>
+            </div>
+          </div>
+        </div>
+      ) : mine ? (
+        <div className={`card mt-3 p-4 ${saidNo ? "border-[#ff9b7a]/60" : ""}`}>
+          <div className="eyebrow">{saidNo ? "They said no" : "⏳ Waiting for them"}</div>
+          <div className="mt-1 font-bold">You asked {label(mine)}</div>
+          <div className="mt-0.5 text-xs text-white/65">
+            {saidNo
+              ? "Pick someone else below."
+              : !theirs
+                ? "They haven't checked in yet. They'll see your request as soon as they do."
+                : theirPick
+                  ? `They've picked ${label(theirPick)} for now. Ask them to open Room partner and accept you, or pick someone else.`
+                  : "They've checked in: they'll see your request in Room partner. Once they accept, it's confirmed."}
+          </div>
+          <button className="mt-2 text-xs text-white/60 underline" onClick={() => choose("")} disabled={busy}>
+            Cancel my request
+          </button>
+        </div>
+      ) : (
+        <div className="card mt-3 p-4">
+          <div className="eyebrow">How it works</div>
+          <ol className="mt-1 space-y-0.5 text-[13px] text-white/80">
+            <li>1. Tap <b>Choose</b> next to who you want to share with.</li>
+            <li>2. They get your request and tap <b>Accept</b>.</li>
+            <li>3. You&apos;re confirmed room partners 🤝</li>
+          </ol>
+          {!me && <p className="mt-2 text-[12px] text-[var(--sun)]">You&apos;ll check in (name and email) when you choose: it only takes a moment.</p>}
+        </div>
+      )}
+
       <input className="input mt-4" placeholder={`Search ${registered.length + crowd.length} people coming`} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
       <ul className="mt-2 divide-y divide-white/10">
         {options.map((o) => (
@@ -686,10 +723,14 @@ function Roommate() {
             <Avatar p={o.p ?? { id: o.key, first: o.name, last: "" }} size={36} />
             <div className="min-w-0 flex-1">
               <div className="truncate font-bold">{o.name}</div>
-              {o.here && <div className="text-[11px] text-white/50">{rm?.pairOf(o.key) && rm.pairOf(o.key) !== me?.id ? `Rooming with ${label(rm.pairOf(o.key)!)}` : "Here ✓"}</div>}
+              {asks.includes(o.key) ? <div className="text-[11px] font-bold text-[var(--sun)]">Wants to room with you 💌</div> : o.here && <div className="text-[11px] text-white/50">{rm?.pairOf(o.key) && rm.pairOf(o.key) !== me?.id ? `Rooming with ${label(rm.pairOf(o.key)!)}` : "Here ✓"}</div>}
             </div>
             {mine === o.key ? (
               <span className="text-xs text-[var(--sun)]">{partner === o.key ? "Your partner 🤝" : "Requested"}</span>
+            ) : asks.includes(o.key) ? (
+              <button className="btn px-3 py-1.5 text-xs" disabled={busy} onClick={() => choose(o.key)}>
+                Accept 🤝
+              </button>
             ) : rm?.pairOf(o.key) && rm.pairOf(o.key) !== me?.id ? (
               <button className="btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => choose(o.key)} title={`Ask ${o.name} to swap to you`}>
                 Snatch 😏

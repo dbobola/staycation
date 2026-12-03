@@ -93,6 +93,8 @@ type State = {
   skip: (id: SpotId) => void;
   prompt: Prompt;
   seatedAt: string | null;
+  /** A room-partner pop-up is on screen (the walking arrows step aside for it). */
+  newsUp: boolean;
   swimming: boolean;
   shared: Shared;
   /** Bumped to send you back to the gate. */
@@ -137,6 +139,7 @@ export const useGame = create<State>((set, get) => ({
   },
   prompt: null,
   seatedAt: null,
+  newsUp: false,
   swimming: false,
   shared: { people: [], movies: {}, games: {}, awards: {}, roommates: [], declines: [] },
   respawn: 0,
