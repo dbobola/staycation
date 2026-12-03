@@ -5,6 +5,9 @@
 :root {
   /* room left at the bottom of the screen for the host's "Powered by" badge (bottom right) */
   --badge: calc(64px + env(safe-area-inset-bottom, 0px));
+  /* the quick menu sits just above the badge; everything else at the bottom sits above the menu */
+  --dock: 72px;
+  --above: calc(var(--badge) + var(--dock));
   --pool: #2ec4d6;
   --teal: #0e5d6b;
   --deep: #0b2328;
@@ -328,6 +331,82 @@ select.input option {
   text-transform: uppercase;
   color: #0e7c86;
   margin-bottom: 4px;
+}
+
+/* the quick menu: one tap to check in, pick a room partner, food, the movie… (no walking needed) */
+.dock {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  max-width: 100%;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgba(11, 30, 34, 0.86);
+  border: 1px solid rgba(240, 160, 75, 0.45);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  animation: slide-up 0.35s ease-out;
+}
+.dock::-webkit-scrollbar {
+  display: none;
+}
+.dock-btn {
+  position: relative;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 60px;
+  height: 56px;
+  border-radius: 12px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+  transition: background 0.15s, transform 0.1s;
+}
+.dock-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+.dock-btn:active {
+  transform: scale(0.95);
+}
+.dock-btn .ic {
+  font-size: 21px;
+  line-height: 1;
+}
+.dock-btn .lb {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+}
+/* the one to do first */
+.dock-btn.hot {
+  background: var(--sun);
+  color: #1b0f08;
+}
+.dock-btn.hot:hover {
+  background: var(--sun-hover);
+}
+.dock-btn .tick {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #3fbf7f;
+  color: #062014;
+  font-size: 9px;
+  font-weight: 900;
 }
 
 /* what to do next */

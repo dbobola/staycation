@@ -11,7 +11,7 @@ import { allMovies } from "../data/choices";
 import { trailerRect } from "../world/Trailer";
 import { arrival } from "../world/Arrival";
 import { STEPS, nextStep, stepTarget } from "../world/Guide";
-import { SEATS, SPOTS } from "../world/layout";
+import { SEATS, SPOTS, type SpotId } from "../world/layout";
 import { player, walkTo } from "../world/Player";
 import { cheersAround, guestSay, tableMate } from "../world/Guests";
 import { GIST } from "../data/guests";
@@ -281,7 +281,7 @@ function RoommateNews() {
     }
   };
   const Card = ({ children, center }: { children: React.ReactNode; center?: boolean }) => (
-    <div className="pointer-events-auto absolute inset-x-0 bottom-[calc(var(--badge)+36px)] flex justify-center px-4">
+    <div className="pointer-events-auto absolute inset-x-0 bottom-[calc(var(--above)+36px)] flex justify-center px-4">
       <div className={`panel w-full max-w-sm rounded-2xl p-4 ${center ? "text-center" : ""}`}>{children}</div>
     </div>
   );
@@ -439,7 +439,7 @@ function TableTalk() {
   };
   const g = gist ? GIST[gist.k] : null;
   return (
-    <div className="pointer-events-auto absolute inset-x-0 bottom-[var(--badge)] flex justify-center px-3">
+    <div className="pointer-events-auto absolute inset-x-0 bottom-[var(--above)] flex justify-center px-3">
       <div className="panel w-full max-w-md rounded-2xl p-3">
         {g && gist ? (
           <div className="mb-2 rounded-lg bg-white/5 p-2.5 text-sm">
@@ -531,6 +531,42 @@ function TrailerOnScreen() {
 }
 
 /** Hold-to-walk arrows (phones and tablets). */
+/** The quick menu: everything you can do, one tap away (no need to walk to anyone first). */
+const DOCK: { id: SpotId; icon: string; label: string }[] = [
+  { id: "checkin", icon: "🔑", label: "Check in" },
+  { id: "roommate", icon: "🛏️", label: "Room partner" },
+  { id: "menu", icon: "🍽️", label: "Food" },
+  { id: "grill", icon: "🔥", label: "Grill" },
+  { id: "movie", icon: "🎬", label: "Movie" },
+  { id: "games", icon: "⚽", label: "Games" },
+  { id: "awards", icon: "🏆", label: "Awards" },
+  { id: "yearbook", icon: "📖", label: "Yearbook" },
+];
+
+function Dock() {
+  const me = useGame((s) => s.me);
+  const done = useGame((s) => s.done);
+  const set = useGame((s) => s.set);
+  return (
+    <div className="absolute inset-x-0 bottom-[calc(var(--badge)+6px)] flex justify-center px-2">
+      <nav className="dock pointer-events-auto" aria-label="Quick menu">
+        {DOCK.map((d) => {
+          // not checked in yet: that's the one to tap first
+          const hot = d.id === "checkin" ? !me : false;
+          const tick = d.id === "checkin" ? !!me : !!done[d.id];
+          return (
+            <button key={d.id} className={`dock-btn${hot ? " hot" : ""}`} onClick={() => set({ panel: d.id })}>
+              {tick && <span className="tick">✓</span>}
+              <span className="ic">{d.icon}</span>
+              <span className="lb">{d.id === "checkin" && me ? "Key card" : d.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
 function Pad() {
   const hold = (k: "up" | "down" | "left" | "right", v: boolean) => (e: React.PointerEvent) => {
     e.preventDefault();
@@ -550,7 +586,7 @@ function Pad() {
     </button>
   );
   return (
-    <div className="pointer-events-auto fixed bottom-[var(--badge)] right-4 z-20 grid grid-cols-3 grid-rows-3 gap-1.5" style={{ width: 168, height: 168 }}>
+    <div className="pointer-events-auto fixed bottom-[var(--above)] right-4 z-20 grid grid-cols-3 grid-rows-3 gap-1.5" style={{ width: 168, height: 168 }}>
       <B k="up" label="▲" className="col-start-2 row-start-1" />
       <B k="left" label="◀" className="col-start-1 row-start-2" />
       <B k="right" label="▶" className="col-start-3 row-start-2" />
@@ -598,7 +634,7 @@ export function Overlay() {
 
       {/* the opening flight */}
       {phase === "intro" && (
-        <div className="absolute inset-x-0 bottom-[calc(var(--badge)+12px)] flex flex-col items-center text-center">
+        <div className="absolute inset-x-0 bottom-[calc(var(--above)+12px)] flex flex-col items-center text-center">
           <div className="title rise text-4xl text-white drop sm:text-6xl">Welcome to {EVENT.venue}</div>
           <div className="rise mt-2 text-sm text-white/85 drop">A weekend away for {EVENT.short}: pool, food, films, games and old friends</div>
           <button className="pointer-events-auto mt-5 text-xs uppercase tracking-[0.2em] text-white/80 underline-offset-4 hover:underline" onClick={() => set({ phase: "aerial" })}>
@@ -609,7 +645,7 @@ export function Overlay() {
 
       {/* from the air: pick your avatar, walk in */}
       {phase === "aerial" && !panel && (
-        <div className="absolute inset-x-0 bottom-[var(--badge)] flex flex-col items-center gap-3 px-4">
+        <div className="absolute inset-x-0 bottom-[var(--above)] flex flex-col items-center gap-3 px-4">
           <div className="pointer-events-auto flex items-center gap-1 rounded-md bg-black/55 p-1 backdrop-blur">
             {(["f", "m"] as const).map((s) => (
               <button key={s} onClick={() => setSex(s)} className={`rounded px-4 py-2 text-xs font-bold uppercase tracking-wider ${sex === s ? "bg-[var(--sun)] text-black" : "text-white/75 hover:text-white"}`}>
@@ -626,7 +662,7 @@ export function Overlay() {
 
       {/* walking: what E does here */}
       {walk && !panel && prompt && !atTable && (
-        <div className={`absolute inset-x-0 flex justify-center px-4 ${touch ? "bottom-[calc(var(--badge)+180px)]" : "bottom-[calc(var(--badge)+36px)]"}`}>
+        <div className={`absolute inset-x-0 flex justify-center px-4 ${touch ? "bottom-[calc(var(--above)+180px)]" : "bottom-[calc(var(--above)+36px)]"}`}>
           <button className="prompt pointer-events-auto" onClick={() => fireAction()}>
             {prompt.text}
           </button>
@@ -639,6 +675,7 @@ export function Overlay() {
         </div>
       )}
       {walk && !panel && touch && !seatedAt && <Pad />}
+      {(walk || phase === "aerial") && !panel && <Dock />}
       {walk && !panel && (
         <div className="absolute inset-x-0 top-[86px] flex justify-center px-3 sm:top-4">
           <NextCard />
@@ -650,7 +687,7 @@ export function Overlay() {
       {phase === "setup" && <Setup />}
       {phase === "celebrate" && <Celebrate />}
       {phase === "arrive" && (
-        <div className="absolute inset-x-0 bottom-[calc(var(--badge)+8px)] flex flex-col items-center text-center">
+        <div className="absolute inset-x-0 bottom-[calc(var(--above)+8px)] flex flex-col items-center text-center">
           <div className="title rise text-3xl text-white drop sm:text-5xl">Pulling up at {EVENT.venue}…</div>
           <div className="rise mt-1 text-sm text-white/85 drop">{EVENT.name} · {EVENT.city}</div>
         </div>
