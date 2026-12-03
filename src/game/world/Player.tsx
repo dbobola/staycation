@@ -343,7 +343,7 @@ export function Player() {
   return (
     <group ref={g} position={[player.x, player.y, player.z]}>
       <Suspense fallback={null}>
-        <Avatar key={sex} ref={av} avatarId={avatarFor(sex)} shadows={!LITE} outfit={swimming ? { kind: "swim", sex, color: sex === "f" ? "#e0457b" : "#1f8fe0" } : elegant(sex, look)} />
+        <Avatar key={sex} ref={av} avatarId={avatarFor(sex)} full shadows={!LITE} outfit={swimming ? { kind: "swim", sex, color: sex === "f" ? "#e0457b" : "#1f8fe0" } : elegant(sex, look)} />
       </Suspense>
       {/* your name, the same size as everyone else's (in orange, so you can find yourself) */}
       <Billboard position-y={2.05}>

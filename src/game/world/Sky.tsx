@@ -108,7 +108,8 @@ export function Sky() {
     hemi.current.color.set("#dfe9f2").lerp(new THREE.Color("#5b6ea8"), k);
     hemi.current.groundColor.set("#6b5a44").lerp(new THREE.Color("#2a2030"), k);
     amb.current.intensity = THREE.MathUtils.lerp(0.25, 0.28, k);
-    (scene.fog as THREE.Fog).color.set("#cdd5d8").lerp(new THREE.Color("#0c1022"), k);
+    // (the fog is added just after the first frame)
+    (scene.fog as THREE.Fog | null)?.color.set("#cdd5d8").lerp(new THREE.Color("#0c1022"), k);
   });
 
   return (

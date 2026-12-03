@@ -3,8 +3,7 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useState } from "react";
 import * as THREE from "three";
-import { preloadPeople } from "./avatar/Avatar";
-import { AVATARS, PLAYER_AVATARS } from "./data/avatars";
+import { LoadRestLater, preloadPeople } from "./avatar/Avatar";
 import { LITE, Q } from "./quality";
 import { useGame } from "./store";
 import { Loader, Overlay } from "./ui/Overlay";
@@ -98,7 +97,7 @@ export default function Game() {
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05, powerPreference: "high-performance" }}
         camera={{ position: [170, 110, 190], fov: 42, near: 0.2, far: 1200 }}
         onCreated={({ gl }) => {
-          preloadPeople([PLAYER_AVATARS.f, PLAYER_AVATARS.m, ...AVATARS.slice(0, Q.models).map((a) => a.id)]);
+          preloadPeople();
           gl.domElement.addEventListener("webglcontextlost", (e) => {
             e.preventDefault();
             setLost(true);
@@ -109,6 +108,7 @@ export default function Game() {
         <Suspense fallback={null}>
           <World />
         </Suspense>
+        <LoadRestLater />
       </Canvas>
       <Overlay />
       <Panels />

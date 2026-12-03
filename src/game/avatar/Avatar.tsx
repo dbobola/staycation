@@ -2,11 +2,13 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree, type ThreeElements } from "@react-three/fiber";
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { AVATARS, animFile, toneFor, type AnimName, type Sex } from "../data/avatars";
+import { AVATARS, FIRST_ANIMS, animFile, crowdFile, standIn, toneFor, type AnimName, type Sex } from "../data/avatars";
+import { LITE, Q } from "../quality";
+import { useGame } from "../store";
 import { withKTX2 } from "./ktx2";
 import { outfitMaterial, skinFrom, type Outfit } from "./outfit";
 
@@ -14,22 +16,83 @@ import { outfitMaterial, skinFrom, type Outfit } from "./outfit";
 
 const ANIMS: AnimName[] = ["idle", "walk", "run", "sit", "wave", "clap"];
 
-export function preloadPeople(ids: string[]) {
-  for (const id of ids) {
-    const a = AVATARS.find((x) => x.id === id);
-    if (a) useGLTF.preload(a.file, true, true, withKTX2);
-  }
-  for (const sex of ["f", "m"] as Sex[]) for (const n of ANIMS) useGLTF.preload(animFile(sex, n));
+/**
+ * The file a model is drawn from: the lighter crowd copy, except your own person on a computer
+ * once everything has loaded (the full textures).
+ */
+function fileOf(file: string, full: boolean, stage: 0 | 1) {
+  return full && !LITE && stage === 1 ? file : crowdFile(file);
 }
 
-/** All clips for one sex, renamed and made in-place (gameplay moves people, not the clip). */
-function useClips(sex: Sex) {
-  const gltfs = useGLTF(ANIMS.map((n) => animFile(sex, n))) as unknown as { animations: THREE.AnimationClip[] }[];
+/** While the site opens: only a lady and a guy, standing and walking (about 2 MB instead of 12). */
+export function preloadPeople() {
+  for (const sex of ["f", "m"] as Sex[]) {
+    useGLTF.preload(crowdFile(AVATARS.find((a) => a.id === standIn(sex))!.file), true, true, withKTX2);
+    // the same list useClips asks for (the loader caches a list as one entry)
+    useGLTF.preload(FIRST_ANIMS.map((n) => animFile(sex, n)));
+  }
+}
+
+/** One model: fetched, nothing drawn. */
+function FetchModel({ url }: { url: string }) {
+  useGLTF(url, true, true, withKTX2);
+  return null;
+}
+
+/** One sex's moves (as one list, the way useClips asks): fetched, nothing drawn. */
+function FetchMoves({ urls }: { urls: string[] }) {
+  useGLTF(urls);
+  return null;
+}
+
+/** Runs once everything beside it has arrived (they're in one Suspense, so they finish together). */
+function Done() {
+  useEffect(() => useGame.getState().set({ stage: 1 }), []);
+  return null;
+}
+
+/**
+ * Everything else, fetched once you're in (behind the scenes); then everyone gets their own look
+ * and moves. Asked for exactly as the people ask for them (one model at a time; a sex's moves as
+ * one list, which the loader caches as one entry), so when they switch it's all there.
+ */
+function LoadRest() {
+  const files = AVATARS.slice(0, Q.models).map((a) => crowdFile(a.file));
+  if (!LITE) for (const sex of ["f", "m"] as Sex[]) files.push(AVATARS.find((a) => a.id === standIn(sex))!.file);
+  return (
+    <>
+      {files.map((f) => (
+        <FetchModel key={f} url={f} />
+      ))}
+      {(["f", "m"] as Sex[]).map((sex) => (
+        <FetchMoves key={sex} urls={ANIMS.map((n) => animFile(sex, n))} />
+      ))}
+      <Done />
+    </>
+  );
+}
+
+/** Starts fetching everything else once the site has opened (its own Suspense: nothing waits on it). */
+export function LoadRestLater() {
+  const phase = useGame((s) => s.phase);
+  const stage = useGame((s) => s.stage);
+  if (phase === "loading" || stage === 1) return null;
+  return (
+    <Suspense fallback={null}>
+      <LoadRest />
+    </Suspense>
+  );
+}
+
+/** The clips for one sex (just standing and walking until the rest arrive), renamed and made in-place (gameplay moves people, not the clip). */
+function useClips(sex: Sex, stage: 0 | 1) {
+  const names = stage === 1 ? ANIMS : FIRST_ANIMS;
+  const gltfs = useGLTF(names.map((n) => animFile(sex, n))) as unknown as { animations: THREE.AnimationClip[] }[];
   return useMemo(() => {
     const clips = new Map<AnimName, THREE.AnimationClip>();
     gltfs.forEach((g, i) => {
       const clip = g.animations[0].clone();
-      clip.name = ANIMS[i];
+      clip.name = names[i];
       clip.tracks = clip.tracks.filter((t) => !/^(Bip01_Footsteps|MotionExtractionHelper)\./.test(t.name));
       for (const track of clip.tracks)
         if (track.name === "Bip01.position") {
@@ -40,9 +103,10 @@ function useClips(sex: Sex) {
             v[k + 2] = z0;
           }
         }
-      clips.set(ANIMS[i], clip);
+      clips.set(names[i], clip);
     });
     return clips;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gltfs]);
 }
 
@@ -67,12 +131,17 @@ type Props = ThreeElements["group"] & {
   tone?: string;
   /** Dreadlocks, in this tip colour (the roots are black). */
   dreads?: string | null;
+  /** Your own person: the full textures on a computer. */
+  full?: boolean;
 };
 
-export const Avatar = forwardRef<AvatarHandle, Props>(function Avatar({ avatarId, anim = "idle", skin, offset = 0, shadows = true, outfit = null, dreads = null, tone, ...group }, ref) {
-  const def = AVATARS.find((a) => a.id === avatarId) ?? AVATARS[0];
-  const gltf = useGLTF(def.file, true, true, withKTX2);
-  const clips = useClips(def.sex);
+export const Avatar = forwardRef<AvatarHandle, Props>(function Avatar({ avatarId, anim = "idle", skin, offset = 0, shadows = true, outfit = null, dreads = null, tone, full = false, ...group }, ref) {
+  const stage = useGame((s) => s.stage);
+  const own = AVATARS.find((a) => a.id === avatarId) ?? AVATARS[0];
+  // until everyone's own look has loaded, they wear the lady's or guy's that has
+  const def = stage === 1 ? own : AVATARS.find((a) => a.id === standIn(own.sex))!;
+  const gltf = useGLTF(fileOf(def.file, full, stage), true, true, withKTX2);
+  const clips = useClips(def.sex, stage);
   const groupRef = useRef<THREE.Group>(null!);
 
   const scene = useMemo(() => {
@@ -179,8 +248,11 @@ export const Avatar = forwardRef<AvatarHandle, Props>(function Avatar({ avatarId
   const rate = useRef(1);
   const active = useRef(true);
 
+  const wanted = useRef<AnimName>(anim);
   const play = (name: AnimName, fade = 0.3) => {
-    const clip = clips.get(name);
+    wanted.current = name;
+    // a move that hasn't loaded yet: running walks, anything else stands
+    const clip = clips.get(name) ?? clips.get(name === "run" ? "walk" : "idle");
     if (!clip) return;
     const next = mixer.clipAction(clip);
     if (current.current === next) return;
@@ -194,6 +266,12 @@ export const Avatar = forwardRef<AvatarHandle, Props>(function Avatar({ avatarId
     play(anim);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anim, mixer]);
+
+  // the rest of the moves arrived: do the one wanted (sitting, waving…) instead of the stand-in
+  useEffect(() => {
+    if (clips.has(wanted.current) && current.current?.getClip().name !== wanted.current) play(wanted.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clips]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useImperativeHandle(ref, () => ({ root: groupRef.current, play, setRate: (r) => (rate.current = r), setActive: (on) => (active.current = on) }), [clips, mixer]);

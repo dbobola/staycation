@@ -27,6 +27,22 @@ export const DREAD_TIPS = ["#140d08", "#1f140c", "#2a1a10", "#35210f"];
 /** Your own avatar: female or male, picked at the bottom of the screen. */
 export const PLAYER_AVATARS = { f: "f11", m: "m04" } as const;
 
+/**
+ * The lighter copy of a model (public/avatars/crowd, every texture one size down, as in The Feast:
+ * about half the download). People are small on screen, so it looks the same.
+ */
+export function crowdFile(file: string) {
+  return file.replace("/avatars/", "/avatars/crowd/");
+}
+
+/** While the site opens only these two load: anyone else wears the one of their sex until theirs arrives. */
+export function standIn(sex: Sex) {
+  return PLAYER_AVATARS[sex];
+}
+
+/** The moves loaded first (the rest come once you're in). */
+export const FIRST_ANIMS: AnimName[] = ["idle", "walk"];
+
 /** African skin tones, light (caramel) to deep: every face and arm is recoloured to one of these. */
 export const SKIN_TONES = ["#b07448", "#97603c", "#7d4c2e", "#a66c44", "#5f3822", "#6e4228", "#b97c50", "#4e2e1b"];
 /** The tone someone gets: by a number of theirs (a guest's index), else by their model. */

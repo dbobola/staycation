@@ -63,6 +63,11 @@ export type Picks = {
 
 type State = {
   phase: Phase;
+  /**
+   * What's loaded: 0 while the site opens (just a lady and a guy, standing and walking, so it
+   * starts fast), 1 once everyone's own look and every move (sit, wave, clap, run) has arrived.
+   */
+  stage: 0 | 1;
   /** The panel open on screen. */
   panel: SpotId | null;
   /** From the aerial view: the spot the camera flies to while its panel is open. */
@@ -110,6 +115,7 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useGame = create<State>((set, get) => ({
   phase: "loading",
+  stage: 0,
   panel: null,
   focus: null,
   // night by default (the Day / Evening switch changes it)
