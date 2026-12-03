@@ -278,7 +278,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
 // The organisers' view. Reads everything and changes nothing.
 
 /** The admin password's SHA-256 (ADMIN_KEY in the site's environment, if set, is used instead). */
-const ADMIN_HASH = "abe1088f1664e294674f72644f34bb7fd246adda9d61cde31e1153650d19c4b4";
+const ADMIN_HASH = "2b47eacbb2a52f4aa416b6d873853a4f93718d813a79b68ad8df1f46359116b1";
 
 function isAdmin(key: unknown) {
   if (typeof key !== "string" || !key) return false;
